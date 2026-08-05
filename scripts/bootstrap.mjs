@@ -42,7 +42,7 @@ function synthesizeClaudeHudCommand() {
     'case "$cols" in ""|*[!0-9]*) cols=$(stty size </dev/tty 2>/dev/null | awk \'"\'"\'{print $2}\'"\'"\');; esac;',
     'case "$cols" in ""|*[!0-9]*) cols=120;; esac;',
     'export COLUMNS=$(( cols > 4 ? cols - 4 : 1 ));',
-    `plugin_dir=$(ls -d "${glob}" 2>/dev/null | awk -F/ ${awkExpr} | grep -E ${grepExpr} | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | tail -1 | cut -f2-);`,
+    `plugin_dir=$(ls -d ${glob} 2>/dev/null | awk -F/ ${awkExpr} | grep -E ${grepExpr} | sort -t. -k1,1n -k2,2n -k3,3n -k4,4n | tail -1 | cut -f2-);`,
     `exec "${nodeBin}" "\${plugin_dir}dist/index.js"`
   ].join(' ');
   return `bash -c '${inner}'`;
