@@ -1,7 +1,7 @@
 {
   "name": "claude-guard",
   "displayName": "Claude Guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pause before hitting the 5h/7d rate limit, auto-resume on reset, and grind an idle-research queue during low-usage windows.",
   "author": { "name": "Ali" },
   "keywords": ["rate-limit", "quota", "pro-max", "auto-resume", "idle-agent"]
