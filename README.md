@@ -5,53 +5,38 @@ or 7-day Pro/Max rate limit, automatically resume when quota resets, and use
 otherwise-wasted subscription capacity to grind through an idle-research
 queue.
 
-## Install (in this order)
+## Install
 
-The order matters — claude-guard needs claude-hud's statusline already
-installed so it can wrap it. Skipping ahead will make claude-guard's
-`SessionStart` bootstrap defer until a downstream statusline exists.
+One command:
 
-1. **claude-hud** (rate-limit + context statusline)
+```
+curl -fsSL https://raw.githubusercontent.com/M16Ali/claude-guard/main/install.sh | bash
+```
 
-    ```
-    claude plugin marketplace add jarrodwatts/claude-hud
-    claude plugin install claude-hud@claude-hud
-    ```
+Then start `claude` once. On first launch, claude-guard's `SessionStart`
+bootstrap:
 
-    Then start a session and run `/claude-hud:setup` — this writes
-    claude-hud's statusline command to `~/.claude/settings.json`.
-
-2. **ECC** (session-handoff + continuous learning)
-
-    ```
-    claude plugin marketplace add affaan-m/ECC
-    claude plugin install ecc@ecc
-    ```
-
-3. **claude-guard** (this plugin)
-
-    Once published to a marketplace, `/plugin install claude-guard`.
-    For now, load in place with `claude --plugin-dir <path-to-this-dir>`.
-
-4. **T3 Code** (remote control from phone/other machines — optional)
-
-    Native desktop app, not a Claude Code plugin:
-
-    ```
-    brew install --cask t3-code           # macOS
-    winget install T3Tools.T3Code         # Windows
-    yay -S t3code-bin                     # Arch
-    npx t3@latest                         # try without installing
-    ```
-
-After the first `claude` session with claude-guard enabled and a downstream
-statusline present, the `SessionStart` bootstrap:
-
-- moves your existing statusline into `env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE`
-- installs claude-guard's wrapper as the top-level statusline (which
-  tees usage JSON to `.usage.json` then execs the downstream)
+- auto-configures claude-hud's statusline (no manual `/claude-hud:setup` needed)
+- wraps it so usage JSON is teed into `.claude/context/.usage.json`
 - sets `ECC_DISABLED_HOOKS=desktop-notify` and `ECC_HOOK_PROFILE=standard`
-  to keep coexistence clean.
+  to keep coexistence with ECC clean
+- registers the idle-research daemon (every 15 min)
+
+If the HUD ever goes blank, the wrapper prints a yellow warning above a
+compact fallback line telling you to run `/claude-hud:setup` — that's the
+recovery command for any drift in claude-hud's setup format.
+
+### Manual install (if you'd rather not pipe curl to bash)
+
+```
+claude plugin marketplace add jarrodwatts/claude-hud
+claude plugin install claude-hud@claude-hud
+claude plugin marketplace add affaan-m/ECC
+claude plugin install ecc@ecc
+claude plugin marketplace add m16ali/claude-guard
+claude plugin install claude-guard@claude-guard
+brew install --cask t3-code    # macOS remote-control app, optional
+```
 
 ## Configuration
 

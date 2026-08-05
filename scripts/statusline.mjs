@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 import { homedir } from 'node:os';
 
 const stdin = readFileSync(0, 'utf8');
@@ -34,19 +34,51 @@ if (payload) {
   }
 }
 
-const downstream = process.env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE || '';
-if (downstream) {
-  const res = spawnSync(downstream, { input: stdin, stdio: ['pipe', 'inherit', 'inherit'], shell: true });
-  process.exit(res.status ?? 0);
+function fallbackLine() {
+  const model = payload?.model?.display_name ?? '';
+  const ctx = payload?.context_window?.used_percentage;
+  const w5 = payload?.rate_limits?.five_hour?.used_percentage;
+  const w7 = payload?.rate_limits?.seven_day?.used_percentage;
+  const parts = [];
+  if (model) parts.push(`[${model}]`);
+  if (typeof ctx === 'number') parts.push(`ctx ${Math.round(ctx)}%`);
+  if (typeof w5 === 'number') parts.push(`5h ${Math.round(w5)}%`);
+  if (typeof w7 === 'number') parts.push(`7d ${Math.round(w7)}%`);
+  return parts.join(' · ');
 }
 
-const model = payload?.model?.display_name ?? '';
-const ctx = payload?.context_window?.used_percentage;
-const w5 = payload?.rate_limits?.five_hour?.used_percentage;
-const w7 = payload?.rate_limits?.seven_day?.used_percentage;
-const parts = [];
-if (model) parts.push(`[${model}]`);
-if (typeof ctx === 'number') parts.push(`ctx ${Math.round(ctx)}%`);
-if (typeof w5 === 'number') parts.push(`5h ${Math.round(w5)}%`);
-if (typeof w7 === 'number') parts.push(`7d ${Math.round(w7)}%`);
-process.stdout.write(parts.join(' · ') + '\n');
+const YELLOW = '\x1b[33m';
+const RESET = '\x1b[0m';
+function warn(msg) {
+  process.stdout.write(`${YELLOW}⚠ claude-guard: ${msg}${RESET}\n`);
+}
+
+const downstream = process.env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE || '';
+
+if (!downstream) {
+  warn('HUD not set up. Run /claude-hud:setup to install claude-hud.');
+  process.stdout.write(fallbackLine() + '\n');
+  process.exit(0);
+}
+
+const res = spawnSync(downstream, {
+  input: stdin,
+  stdio: ['pipe', 'pipe', 'pipe'],
+  shell: true,
+  encoding: 'utf8'
+});
+
+if (res.error) {
+  warn(`HUD failed to launch (${res.error.code || res.error.message}). Run /claude-hud:setup to reconfigure.`);
+  process.stdout.write(fallbackLine() + '\n');
+  process.exit(0);
+}
+
+const out = (res.stdout || '').replace(/\n$/, '');
+if (res.status !== 0 || out.trim() === '') {
+  warn(`HUD returned ${res.status === 0 ? 'no output' : `exit ${res.status}`}. Re-run /claude-hud:setup.`);
+  process.stdout.write(fallbackLine() + '\n');
+  process.exit(0);
+}
+
+process.stdout.write(out + '\n');
