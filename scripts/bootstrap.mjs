@@ -4,11 +4,17 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 
-const PLUGIN_ROOT = process.env.CLAUDE_PLUGIN_ROOT;
+const PLUGIN_ROOT = process.env.CLAUDE_PLUGIN_ROOT
+  || join(new URL('.', import.meta.url).pathname, '..');
 const PLUGIN_DATA = process.env.CLAUDE_PLUGIN_DATA || join(homedir(), '.claude', 'plugins', 'data', 'claude-guard');
 mkdirSync(PLUGIN_DATA, { recursive: true });
 
-const marker = join(PLUGIN_DATA, 'bootstrap.done');
+const VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(join(PLUGIN_ROOT, '.claude-plugin', 'plugin.json'), 'utf8')).version || '0';
+  } catch { return '0'; }
+})();
+const marker = join(PLUGIN_DATA, `bootstrap.${VERSION}.done`);
 if (existsSync(marker)) process.exit(0);
 
 const settingsPath = join(homedir(), '.claude', 'settings.json');

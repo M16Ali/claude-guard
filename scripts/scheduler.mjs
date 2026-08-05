@@ -121,6 +121,9 @@ function enqueueRecurring(name, everyMinutes, command) {
     mkdirSync(DARWIN_DIR, { recursive: true });
     const label = `com.claude-guard.${name}`;
     const path = join(DARWIN_DIR, `${label}.plist`);
+    if (existsSync(path)) {
+      try { execFileSync('launchctl', ['unload', path], { stdio: 'ignore' }); } catch {}
+    }
     const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -134,7 +137,6 @@ function enqueueRecurring(name, everyMinutes, command) {
 </plist>
 `;
     writeFileSync(path, plist);
-    try { execFileSync('launchctl', ['unload', path], { stdio: 'ignore' }); } catch {}
     execFileSync('launchctl', ['load', path]);
     return label;
   }
@@ -168,6 +170,7 @@ WantedBy=timers.target
     execFileSync('schtasks', ['/Create', '/SC', 'MINUTE', '/MO', String(everyMinutes), '/TN', taskName, '/TR', command, '/F']);
     return taskName;
   }
+  throw new Error(`Unsupported platform for recurring scheduler: ${PLATFORM}`);
 }
 
 function removeAll() {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { homedir } from 'node:os';
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 
 const FORCE = process.argv.includes('--force');
 const LOG_ONLY = process.argv.includes('--dry-run');
@@ -74,7 +74,7 @@ for (const project of projects) {
 
   const cbWhich = spawnSync('which', ['claude'], { encoding: 'utf8' });
   const claudeBin = (cbWhich.stdout || 'claude').trim().split('\n')[0] || 'claude';
-  const child = spawnSync(claudeBin, ['-p', next.task], {
+  const child = spawnSync(claudeBin, ['-p', next.task, '--max-turns', '20'], {
     cwd: project,
     encoding: 'utf8',
     timeout: 10 * 60 * 1000
@@ -82,5 +82,5 @@ for (const project of projects) {
 
   const body = `# ${next.task}\n\n_Ran ${new Date().toISOString()} in ${project}_\n\n---\n\n${child.stdout || ''}\n${child.stderr ? `\n<!-- stderr:\n${child.stderr}\n-->\n` : ''}`;
   writeFileSync(resultPath, body);
-  markDone(queuePath, next, resultPath.replace(project + '/', ''));
+  markDone(queuePath, next, relative(project, resultPath));
 }

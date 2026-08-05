@@ -44,13 +44,23 @@ try {
   appendFileSync(openQ, line);
 } catch {}
 
+let scheduled = false;
+let scheduleError = '';
 if (breach.resetsAt) {
   const scheduler = new URL('./scheduler.mjs', import.meta.url).pathname;
-  spawnSync(process.execPath, [scheduler, 'enqueue', project, String(breach.resetsAt), breach.window], { stdio: 'ignore' });
+  const r = spawnSync(process.execPath, [scheduler, 'enqueue', project, String(breach.resetsAt), breach.window], { encoding: 'utf8' });
+  scheduled = r.status === 0;
+  if (!scheduled) scheduleError = (r.stderr || r.error?.message || `exit ${r.status}`).toString().trim();
 }
 
 const when = breach.resetsAt ? new Date(breach.resetsAt * 1000).toLocaleString() : 'unknown';
 process.stderr.write(`⏸  claude-guard paused this prompt.\n`);
 process.stderr.write(`   ${breach.window} usage: ${breach.pct.toFixed(1)}%  ·  resets at ${when}\n`);
-process.stderr.write(`   Auto-resume scheduled. Override once with /guard-resume.\n`);
+if (scheduled) {
+  process.stderr.write(`   Auto-resume scheduled. Override once with /guard-resume.\n`);
+} else if (breach.resetsAt) {
+  process.stderr.write(`   Auto-resume scheduling FAILED: ${scheduleError}. Override with /guard-resume.\n`);
+} else {
+  process.stderr.write(`   No reset time in usage data — no auto-resume scheduled. Override with /guard-resume.\n`);
+}
 process.exit(2);
