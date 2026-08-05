@@ -59,18 +59,20 @@ const currentCmd = settings.statusLine?.command;
 const isOurWrapper = typeof currentCmd === 'string' && currentCmd.includes('statusline.mjs') && currentCmd.includes('claude-guard');
 let hasDownstream = typeof currentCmd === 'string' && currentCmd && !isOurWrapper;
 
-if (!hasDownstream && !isOurWrapper && findClaudeHud()) {
+const existingDownstream = settings.env?.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE || '';
+const staleClaudeHud = /"[^"]*\/plugins\/cache\/\*\/claude-hud\/\*\/"/.test(existingDownstream);
+
+if (!hasDownstream && findClaudeHud() && (!existingDownstream || staleClaudeHud)) {
   const synthesized = synthesizeClaudeHudCommand();
   if (synthesized) {
-    settings.statusLine = { type: 'command', command: synthesized };
     settings.env = settings.env || {};
     settings.env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE = synthesized;
     hasDownstream = true;
-    process.stderr.write('claude-guard: auto-configured claude-hud statusline. If the HUD is blank later, run /claude-hud:setup to refresh.\n');
+    process.stderr.write(`claude-guard: ${existingDownstream ? 're' : 'auto'}-configured claude-hud statusline.\n`);
   }
 }
 
-if (!hasDownstream && !isOurWrapper) {
+if (!hasDownstream && !isOurWrapper && !existingDownstream) {
   process.stderr.write('claude-guard: no downstream statusline detected. Install claude-hud (claude plugin install claude-hud@claude-hud) or run /claude-hud:setup, then start a new session. Bootstrap deferred.\n');
   settings.env = settings.env || {};
   if (!settings.env.ECC_DISABLED_HOOKS) settings.env.ECC_DISABLED_HOOKS = 'desktop-notify';
@@ -79,11 +81,9 @@ if (!hasDownstream && !isOurWrapper) {
   process.exit(0);
 }
 
-if (hasDownstream) {
+if (hasDownstream && !existingDownstream) {
   settings.env = settings.env || {};
-  if (!settings.env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE) {
-    settings.env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE = settings.statusLine?.command || currentCmd;
-  }
+  settings.env.CLAUDE_GUARD_DOWNSTREAM_STATUSLINE = settings.statusLine?.command || currentCmd;
 }
 settings.statusLine = { type: 'command', command: wrapperCmd, padding: settings.statusLine?.padding ?? 0 };
 
